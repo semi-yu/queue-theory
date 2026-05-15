@@ -1,9 +1,6 @@
 import { PriorityQueue } from './priority_queue.mjs';
 
-const fifo = (a, b) => {
-    if (a.time - b.time === 0) return 0;
-    return Math.trunc((a.time - b.time) / Math.abs(a.time - b.time));
-}
+const fifo = (a, b) => a.time - b.time;
 
 class Timestampable {
     constructor(time) {
