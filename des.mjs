@@ -11,39 +11,59 @@ class Timestampable {
 }
 
 class DES {
-    constructor(queue, model) {
+    constructor(
+        queue,
+        model,
+        arrival_distribution,
+        until
+    ) {
         this.fel = queue;
         this.model = model;
 
-        this.now = 0.0;
+        this.arrival_distribution = arrival_distribution;
+
+        this.now = 0.0; this.until = until;
 
         // this.statics = statics;
     }
 
-    start() {
-        this.fel.push(
-            new ArrivalEvent(this.now, 'GET /index.html'));
+    add_event(event) {
+        if (this.fel.is_full()) {
+            throw new Error("Future Event List is full");
+        }
+
+        this.fel.push(event);
     }
 
-    step(until) {
+    new_arrival(time) {
+        return new ArrivalEvent(time, 'GET /index.html');
+    }
+
+    start() {
+        let arrive = this.new_arrival(0.0);
+        this.add_event(arrive);
+    }
+
+    step() {
         if (this.fel.is_empty()) {
             return false;
         }
 
         let current = this.fel.pop();
-        // this.statics.log(current);  // log
         console.log(current);
+        // pseuodo-log
+        // this.statics.log(current);
 
         let next = this.model.adjacent_of(current.now);
-        current.apply_to(this.fel, next);
+        current.apply_to(this, next);
 
         this.tick(current.time);
         return true;
     }
 
-    tick(targ) {
-        this.now = targ;
-    }
+    tick(target_time) { this.now = target_time; }
+
+    get future_event_list() { return this.fel; }
 }
 
 class Event extends Timestampable {
@@ -54,7 +74,7 @@ class Event extends Timestampable {
         this._target_node = target_node;
     }
 
-    apply_to(fel, target_node) {
+    apply_to(des, target_node) {
         throw Error("extend and implement");
     }
 
@@ -63,20 +83,28 @@ class Event extends Timestampable {
 }
 
 class ArrivalEvent extends Event {
-    apply_to(fel, target_node) {
-        target_node.arrive(fel, this);
+    apply_to(des, target_node) {
+        target_node.arrive(des, this);
+
+        if (des.now < des.until) {
+            let new_arrive = des.new_arrival(
+                des.now + des.arrival_distribution.sample()
+            );
+
+            des.add_event(new_arrive);
+        }
     }
 }
 
 class ServedEvent extends Event {
-    apply_to(fel, target_node) {
-        target_node.serve(fel, this);
+    apply_to(des, target_node) {
+        target_node.serve(des, this);
     }
 }
 
 class MM1Node {
-    constructor(distribution) {
-        this.distribution = distribution;
+    constructor(service_distribution) {
+        this.service_distribution = service_distribution;
     }
 
     adjacent_of(now) {
@@ -86,11 +114,12 @@ class MM1Node {
         else return undefined;
     }
 
-    arrive(fel, event) {
-        let served_time = event.time + this.distribution.sample();
-
+    arrive(des, event) {
+        // arrive ? then serve:
+        let served_time = event.time + this.service_distribution.sample();
         let service = new ServedEvent(served_time, '200 ok', this);
-        fel.push(service);
+
+        des.add_event(service);
     }
 
     serve(fel, event) {
