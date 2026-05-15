@@ -10,6 +10,24 @@ class Timestampable {
     get time() { return this._time; }
 }
 
+class Job extends Timestampable {
+    static next_id = 1;
+
+    constructor(arrival_time, content) {
+        super(arrival_time);
+
+        this._id = Job.next_id++;
+
+        this._content      = content;
+        this._customer     = `192.168.10.${this._id}`;
+    }
+
+    get id() { return this._id; }
+    get arrival_time() { return this._arrival_time; }
+    get content() { return this._content; }
+    get customer() { return this._customer; }
+}
+
 class DES {
     constructor(
         queue,
@@ -20,8 +38,7 @@ class DES {
         this.fel = queue;
         this.model = model;
 
-        this.arrival_distribution = arrival_distribution;
-
+        this.arrival_distribution  = arrival_distribution;
         this.now = 0.0; this.until = until;
 
         // this.statics = statics;
@@ -36,7 +53,9 @@ class DES {
     }
 
     new_arrival(time) {
-        return new ArrivalEvent(time, 'GET /index.html', undefined);
+        let job = new Job(time, 'GET /index.html');
+
+        return new ArrivalEvent(time, job);
     }
 
     start() {
@@ -51,8 +70,10 @@ class DES {
 
         let current = this.fel.pop();
         console.log(current);
+
         // pseuodo-log
         // this.statics.log(current);
+
         this.tick(current.time);
 
         let next = this.model.adjacent_of(current.node);
@@ -66,20 +87,18 @@ class DES {
     get future_event_list() { return this.fel; }
 }
 
-class Event extends Timestampable {
-    constructor(time, content, target_node) {
-        super(time);
 
-        this._content = content;
-        this._target_node = target_node;
+class Event extends Timestampable {
+    constructor(time, job) {
+        super(time);
+        this._job = job;
     }
 
     apply_to(des, target_node) {
         throw Error("extend and implement");
     }
 
-    get content() { return this._content; }
-    get node() { return this._target_node; }
+    get job() { return this._job; }
 }
 
 class ArrivalEvent extends Event {
@@ -103,8 +122,12 @@ class ServedEvent extends Event {
 }
 
 class MM1Node {
-    constructor(service_distribution) {
+    constructor(service_distribution, capacity) {
         this.service_distribution = service_distribution;
+
+        this._wait_queue = new PriorityQueue(capacity + 1, fifo);
+
+        this._is_processing = false;
     }
 
     adjacent_of(now) {
@@ -114,17 +137,36 @@ class MM1Node {
         else return undefined;
     }
 
-    arrive(des, event) {
-        // 각 절차는 그 다음 절차의 기능을 수행
-        let served_time = event.time + this.service_distribution.sample();
-        let service = new ServedEvent(served_time, '200 ok', this);
+    // 모든 Event는 '어떤 특정 시작에 일어날 사건' 으로 이해할 수 있음
+    // 따라서, 각 Event에 대한 절차(Node의 대응 함수)는 해당 절차를 수행해도 된다.
 
-        des.add_event(service);
+    arrive(des, event) {
+        let arrived_job = event.job;
+
+        if (!this._is_processing) {
+            this._is_processing = true;
+
+            let served_time = event.time + this.service_distribution.sample();
+            des.add_event(new ServedEvent(served_time, arrived_job));
+
+            return;
+        }
+        
+        if (!this._wait_queue.push(arrived_job)) {
+            console.log("job discarded");
+        }
     }
 
     serve(des, event) {
-        // 나중에 전이가 되어야 함
-        return;
+        if (this._wait_queue.is_empty()) {
+            this._is_processing = false;
+        }
+        else {
+            let current_job = this._wait_queue.pop();
+
+            let served_time = des.now + this.sevice_distribution.sample();
+            des.add_event(new ServedEvent(served_time, current_job));
+        }
     }
 }
 
