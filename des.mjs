@@ -36,7 +36,7 @@ class DES {
     }
 
     new_arrival(time) {
-        return new ArrivalEvent(time, 'GET /index.html');
+        return new ArrivalEvent(time, 'GET /index.html', undefined);
     }
 
     start() {
@@ -53,11 +53,11 @@ class DES {
         console.log(current);
         // pseuodo-log
         // this.statics.log(current);
+        this.tick(current.time);
 
-        let next = this.model.adjacent_of(current.now);
+        let next = this.model.adjacent_of(current.node);
         current.apply_to(this, next);
 
-        this.tick(current.time);
         return true;
     }
 
@@ -115,14 +115,15 @@ class MM1Node {
     }
 
     arrive(des, event) {
-        // arrive ? then serve:
+        // 각 절차는 그 다음 절차의 기능을 수행
         let served_time = event.time + this.service_distribution.sample();
         let service = new ServedEvent(served_time, '200 ok', this);
 
         des.add_event(service);
     }
 
-    serve(fel, event) {
+    serve(des, event) {
+        // 나중에 전이가 되어야 함
         return;
     }
 }
