@@ -7,10 +7,10 @@ const fifo = (a, b) => {
 
 class Timestampable {
     constructor(time) {
-        this._t = time;
+        this._time = time;
     }
 
-    get time() { return this._t; }
+    get time() { return this._time; }
 }
 
 class DES {
