@@ -135,21 +135,25 @@ class Distribution {
     sample() {
         let x = Math.random();
         let y = -Math.log(1 - x) / this.mean;
-
         return y;
     }
 }
 
-const lambda =  2;
+const lambda =  5;
 const mu     = 10;
 
+const until = 2.0;
+
 const arriving = new Distribution(lambda);
+const  serving = new Distribution(mu);
 
 const fel = new PriorityQueue(8, fifo);
-const model    = new MM1Node(arriving);
+const model    = new MM1Node(serving);
 
-const simulation = new DES(fel, model);
+const simulation = new DES(fel, model, arriving, 2.0);
 simulation.start();
+simulation.step();
+simulation.step();
 simulation.step();
 simulation.step();
 simulation.step();
