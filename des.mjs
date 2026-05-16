@@ -185,21 +185,18 @@ class Distribution {
     }
 }
 
-const lambda =  5;
-const mu     = 10;
+const lambda = 1;
+const mu     = 2;
 
 const until = 2.0;
 
 const arriving = new Distribution(lambda);
 const  serving = new Distribution(mu);
 
-const fel = new PriorityQueue(8, fifo);
-const model    = new MM1Node(serving);
+const fel   = new PriorityQueue(8, fifo);
+const model = new MM1Node(serving, 10);
 
-const simulation = new DES(fel, model, arriving, 2.0);
+const simulation = new DES(fel, model, arriving, until);
 simulation.start();
-simulation.step();
-simulation.step();
-simulation.step();
-simulation.step();
-simulation.step();
+
+while(simulation.step());
