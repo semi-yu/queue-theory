@@ -23,7 +23,7 @@ class Job extends Timestampable {
     }
 
     get id() { return this._id; }
-    get arrival_time() { return this._arrival_time; }
+    get arrival_time() { return this.time; }
     get content() { return this._content; }
     get customer() { return this._customer; }
 }
@@ -55,11 +55,11 @@ class DES {
     new_arrival(time) {
         let job = new Job(time, 'GET /index.html');
 
-        return new ArrivalEvent(time, job);
+        return new ArrivalEvent(undefined, time, job);
     }
 
     start() {
-        let arrive = this.new_arrival(0.0);
+        let arrive = this.new_arrival(this.arrival_distribution.sample());
         this.add_event(arrive);
     }
 
@@ -69,15 +69,11 @@ class DES {
         }
 
         let current = this.fel.pop();
-        console.log(current);
-
-        // pseuodo-log
-        // this.statics.log(current);
+        console.log(current); // this.statics.log(current);
 
         this.tick(current.time);
 
-        let next = this.model.adjacent_of(current.node);
-        current.apply_to(this, next);
+        current.apply_to(this);
 
         return true;
     }
@@ -89,21 +85,25 @@ class DES {
 
 
 class Event extends Timestampable {
-    constructor(time, job) {
+    constructor(current_node, time, job) {
         super(time);
+
+        this._current_node = current_node;
         this._job = job;
     }
 
-    apply_to(des, target_node) {
+    apply_to(des) {
         throw Error("extend and implement");
     }
 
     get job() { return this._job; }
+    get current_node() { return this._current_node; }
 }
 
 class ArrivalEvent extends Event {
-    apply_to(des, target_node) {
-        target_node.arrive(des, this);
+    apply_to(des) {
+        let next_node = des.model.adjacent_of(this.current_node);
+        next_node.arrive(des, this);
 
         if (des.now < des.until) {
             let new_arrive = des.new_arrival(
@@ -116,8 +116,9 @@ class ArrivalEvent extends Event {
 }
 
 class ServedEvent extends Event {
-    apply_to(des, target_node) {
-        target_node.serve(des, this);
+    apply_to(des) {
+        let next_node = des.model.adjacent_of(this.current_node);
+        next_node.serve(des, this);
     }
 }
 
@@ -130,11 +131,11 @@ class MM1Node {
         this._is_processing = false;
     }
 
-    adjacent_of(now) {
+    adjacent_of(current_node) {
         // now 없다? 시스템 도착
         // now 있다? 다음 노드로 전이 그러나 현재는 단일노드모델
-        if (now === undefined) return this;
-        else return undefined;
+        if (current_node === undefined) return this;
+        else return this;
     }
 
     // 모든 Event는 '어떤 특정 시작에 일어날 사건' 으로 이해할 수 있음
@@ -147,7 +148,8 @@ class MM1Node {
             this._is_processing = true;
 
             let served_time = event.time + this.service_distribution.sample();
-            des.add_event(new ServedEvent(served_time, arrived_job));
+            let next_node = this.adjacent_of(event.current_node);
+            des.add_event(new ServedEvent(next_node, served_time, arrived_job));
 
             return;
         }
@@ -164,8 +166,9 @@ class MM1Node {
         else {
             let current_job = this._wait_queue.pop();
 
-            let served_time = des.now + this.sevice_distribution.sample();
-            des.add_event(new ServedEvent(served_time, current_job));
+            let served_time = des.now + this.service_distribution.sample();
+            let next_node = this.adjacent_of(event.current_node);
+            des.add_event(new ServedEvent(next_node, served_time, current_job));
         }
     }
 }
