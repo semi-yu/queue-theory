@@ -164,6 +164,7 @@ class MM1Node {
             this._is_processing = false;
         }
         else {
+            // 큐에 밀려있는 이벤트 처리
             let current_job = this._wait_queue.pop();
 
             let served_time = des.now + this.service_distribution.sample();
