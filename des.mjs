@@ -28,10 +28,72 @@ class Job extends Timestampable {
     get customer() { return this._customer; }
 }
 
+class Statics {
+    constructor(lambda, mu) {
+        // lambda: mean arrival rate
+        //     mu: mean serving rate
+
+        this._arrival_rate = lambda;
+        this._serving_rate = mu;
+
+        this._records = [];
+    }
+
+    add_record(event, model) {
+        let newly = new class {
+            constructor() {
+                this._arrived_time = event.job.arrival_time;
+                this._served_time  = event.time;
+                this._queue_length = model._wait_queue.length();
+            };
+
+            get arrived_time() { return this._arrived_time; }
+            get served_time()  { return this._served_time; }
+            get queue_length() { return this._queue_length; }
+        }
+
+        this._records.push(newly);
+    }
+
+    get_summary() {
+        // mst : mean staying time
+        // msc : mean staying customers
+
+        console.log("[-] 기반 변수");
+        console.log(`[ ] 도착률 λ = ${this._arrival_rate}`);
+        console.log(`[ ] 처리율 μ = ${this._serving_rate}`);
+        console.log("[ ]");
+        console.log("[-] 평균 체류 시간 W");
+        console.log("[ ]");
+        console.log("[ ]           1");
+        console.log("[ ] 식 W = -------");
+        console.log("[ ]         μ - λ ");
+        console.log("[ ]");
+        let theorical_mst = 1 / (this._serving_rate - this._arrival_rate);
+        console.log(`[ ] 이론값) W = ${theorical_mst}`);
+        let calculated_mst = this._records.reduce(
+            (acc, cur) => acc + (cur.served_time - cur.arrived_time), 0
+        ) / this._records.length;
+        console.log(`[ ] 실제값) W = ${calculated_mst}`);
+        console.log("[ ]");
+        console.log("[-] 시스템 내 평균 고객 수 L");
+        console.log("[ ]");
+        console.log("[ ] 식 L = λ ⋅ W");
+        console.log("[ ]");
+        let theorical_msc = this._arrival_rate * theorical_mst;
+        console.log(`[ ] 이론값) L = ${theorical_msc}`);
+        let calculated_msc = this._records.reduce(
+            (acc, cur) => acc + cur.queue_length, 0
+        ) / this._records.length;
+        console.log(`[ ] 실제값) L = ${calculated_msc}`);
+    }
+}
+
 class DES {
     constructor(
         queue,
         model,
+        statics,
         arrival_distribution,
         until
     ) {
@@ -41,7 +103,7 @@ class DES {
         this.arrival_distribution  = arrival_distribution;
         this.now = 0.0; this.until = until;
 
-        // this.statics = statics;
+        this.statics = statics;
     }
 
     add_event(event) {
@@ -54,7 +116,6 @@ class DES {
 
     new_arrival(time) {
         let job = new Job(time, 'GET /index.html');
-
         return new ArrivalEvent(undefined, time, job);
     }
 
@@ -69,7 +130,9 @@ class DES {
         }
 
         let current = this.fel.pop();
-        console.log(current); // this.statics.log(current);
+        if (current instanceof ServedEvent) {
+            this.statics.add_record(current, this.model);
+        }
 
         this.tick(current.time);
 
@@ -186,10 +249,12 @@ class Distribution {
     }
 }
 
-const lambda = 1;
-const mu     = 2;
+const until = 10000.0;
 
-const until = 2.0;
+const lambda = 3;
+const mu     = 10;
+
+const statics = new Statics(lambda, mu);
 
 const arriving = new Distribution(lambda);
 const  serving = new Distribution(mu);
@@ -197,7 +262,9 @@ const  serving = new Distribution(mu);
 const fel   = new PriorityQueue(8, fifo);
 const model = new MM1Node(serving, 10);
 
-const simulation = new DES(fel, model, arriving, until);
+const simulation = new DES(fel, model, statics, arriving, until);
 simulation.start();
 
 while(simulation.step());
+
+simulation.statics.get_summary();
