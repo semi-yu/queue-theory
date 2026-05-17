@@ -97,6 +97,10 @@ export class PriorityQueue {
         return res;
     }
 
+    length() {
+        return this._rear - 1;
+    }
+
     get structure() {
         return this._struct;
     }
