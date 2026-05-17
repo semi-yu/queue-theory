@@ -13,7 +13,7 @@ export class PriorityQueue {
     }
 
     push(elem) {
-        if (this._rear >= this._capacity) return false;
+        if (this._rear > this._capacity) return false;
 
         this._struct[this._rear] = elem;
         this.percolate_up(this._rear);
@@ -77,7 +77,7 @@ export class PriorityQueue {
     }
 
     extend(nelem) {
-        for(let i = 0; i <= nelem; i++) {
+        for(let i = 0; i < nelem; i++) {
             this._struct.push(undefined);
         }
 
@@ -85,7 +85,7 @@ export class PriorityQueue {
     }
 
     is_full() {
-        return this._rear === this._capacity;
+        return this._rear === this._capacity + 1;
     }
 
     is_empty() {
